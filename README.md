@@ -7,20 +7,25 @@ Sitio web multipágina para **registrar, organizar y hacer seguimiento de ticket
 
 ---
 
-## 🌐 Demo
+## 🌐 Enlaces
 
-El sitio está publicado con **GitHub Pages**:
-
-👉 **https://choonaaa.github.io/ProyectoWEB/**
+| | |
+|---|---|
+| 📦 **Repositorio (código fuente)** | https://github.com/choonaaa/ProyectoWEB |
+| 🚀 **Sitio publicado (GitHub Pages)** | https://choonaaa.github.io/ProyectoWEB/ |
 
 ---
 
 ## ✨ Funcionalidades
 
 - **Página de inicio** con la propuesta de valor y el flujo del ticket (Reportar → Seguir → Resolver).
-- **Tablero Kanban interactivo**: las tarjetas se generan dinámicamente desde un arreglo de objetos, con color según su prioridad, y se pueden **mover entre columnas** (Nuevo → En Progreso → Resuelto).
+- **Tablero Kanban interactivo**: las tarjetas se generan dinámicamente desde un arreglo de objetos, con color según su prioridad, y se pueden **mover entre columnas** (Nuevo → En Progreso → Resuelto) y **borrar**.
+- **Contador de tickets por columna** (ej: *Nuevo (3)*).
 - **Filtros** por categoría y prioridad, y **buscador** de tickets en tiempo real.
+- **Alta de tickets** desde el formulario, con **persistencia** en `localStorage`.
 - **Formulario accesible** de registro de incidencias con **validación visual en tiempo real** (campos en rojo/verde según sean válidos).
+- **Modo oscuro / claro** 🌙 con preferencia recordada.
+- **Integración de API pública** (ipapi.co): panel "Diagnóstico de conexión" con datos de red en tiempo real (`fetch` + `async/await`).
 - **Menú hamburguesa** funcional en dispositivos móviles.
 - **Diseño adaptable** (responsive) a escritorio, tablet y celular.
 
@@ -60,5 +65,82 @@ El desarrollo se dividió en tres fases:
 1. **Fase 1 — Planificación y HTML5:** análisis funcional, arquitectura cliente-servidor, wireframes y estructura semántica.
 2. **Fase 2 — CSS y diseño adaptable:** modelo de caja, maquetación con **Flexbox** y responsive con **Media Queries** (breakpoints de 720px y 480px).
 3. **Fase 3 — Interactividad (JS):** menú táctil, validación de formulario en tiempo real y el módulo Kanban (arrays, funciones, condicionales y bucles).
+
+---
+
+## ⚙️ Documentación de las funcionalidades JavaScript
+
+Toda la lógica vive en **`recursos/funciones.js`** (Vanilla JS, sin librerías), cargado antes de cerrar `</body>`. Se respetan las buenas prácticas pedidas:
+
+- **Sin manejadores inline** (`onclick`, `onsubmit`…): todos los eventos se enlazan con `addEventListener`.
+- **Carga diferida**: la inicialización corre dentro del evento `window.load`, garantizando que el DOM esté completo antes de manipularlo.
+
+```javascript
+window.addEventListener("load", iniciar);
+
+function iniciar() {
+    initTema();        // Modo oscuro / claro
+    initMenuMovil();   // Menú hamburguesa
+    initValidacion();  // Validación del formulario
+    initTablero();     // Mini-Kanban de tickets
+}
+```
+
+### 1. Menú táctil móvil — `initMenuMovil()`
+Escucha el `click` sobre el botón hamburguesa y usa **`classList.toggle("abierto")`** para mostrar u ocultar el menú en pantallas chicas. Actualiza `aria-expanded` para accesibilidad.
+
+### 2. Validación visual del formulario — `initValidacion()` / `validarCampo()`
+Escucha en tiempo real los eventos **`input`** y **`change`** de cada campo. Usando `checkValidity()`:
+- Si el dato es **inválido o está vacío** → aplica la clase `campo-error` (fondo rojo).
+- Si es **válido** → aplica `campo-ok` (fondo verde).
+
+Al enviar (`submit`), si hay errores los marca y **evita el envío** (`preventDefault()`); si está todo bien, crea el ticket y muestra un mensaje de éxito. El formulario usa `novalidate` para que la validación la controle íntegramente JavaScript.
+
+### 3. Módulo de lógica — Mini-Kanban de tickets
+El corazón de la interactividad. Los tickets se guardan en un **arreglo de objetos** (el "modelo" de datos):
+
+```javascript
+var ticketsBase = [
+    { id: "TK-001", titulo: "...", categoria: "hardware", prioridad: "alta", estado: "nuevo" },
+    // ...
+];
+```
+
+| Función | Qué hace |
+|---------|----------|
+| `renderTablero()` | Recorre el arreglo con bucles `for` y **dibuja las tarjetas** en la columna que corresponde a su `estado`. Actualiza el contador de cada columna (ej: *Nuevo (3)*). |
+| `crearTarjeta(ticket)` | Construye el elemento DOM de una tarjeta (`createElement`, `appendChild`), con **color según prioridad** y los botones de acción. |
+| `moverTicket(ticket, dir)` | Con un **condicional**, cambia el `estado` del ticket (Nuevo → En Progreso → Resuelto) y vuelve a renderizar. |
+| `borrarTicket(ticket)` | Pide confirmación y elimina el ticket del arreglo con `splice()`. |
+| `pasaFiltros(ticket)` | Decide si un ticket se muestra según los **filtros** (categoría/prioridad) y la **búsqueda** por texto. |
+
+### 4. Crear tickets con persistencia — `crearTicketDesdeFormulario()` + `localStorage`
+Al enviar el formulario con datos válidos, se genera un **ID automático** (`generarId()`), se crea el objeto ticket y se guarda en **`localStorage`** del navegador. El tablero lee esos datos al cargar (`cargarTickets()`), por lo que el ticket nuevo aparece en la columna *Nuevo* y **persiste** aunque se cierre la página. Los movimientos y borrados también se guardan (`guardarTickets()`).
+
+> ℹ️ Al ser un sitio estático (sin servidor), los tickets se almacenan en el navegador de cada usuario mediante `localStorage` — la solución estándar para persistencia en el front-end.
+
+### 5. Modo oscuro / claro — `initTema()`
+Un botón 🌙 / ☀️ en la cabecera alterna el atributo `data-theme="dark"` en `<html>`. El tema se implementa con **variables CSS** (una sola redefinición de colores cambia todo el sitio) y la preferencia del usuario se recuerda en `localStorage`.
+
+### 6. Consumo de API pública — `initDiagnostico()` / `cargarDiagnostico()`
+En la página de nuevo ticket, el panel **"Diagnóstico de tu conexión"** consume datos de red en tiempo real desde la API pública **[ipapi.co](https://ipapi.co/)** usando **`fetch` + `async/await`**:
+
+```javascript
+async function cargarDiagnostico(contenedor) {
+    try {
+        var respuesta = await fetch("https://ipapi.co/json/"); // petición
+        if (!respuesta.ok) throw new Error("estado " + respuesta.status);
+        var datos = await respuesta.json();                    // procesa el JSON
+        contenedor.innerHTML =                                 // inyecta en el DOM
+            '<li><strong>IP pública:</strong> ' + datos.ip + '</li>' +
+            '<li><strong>Ubicación:</strong> ' + datos.city + ', ' + datos.country_name + '</li>' +
+            '<li><strong>Proveedor:</strong> ' + datos.org + '</li>';
+    } catch (error) {
+        contenedor.innerHTML = '<li>No se pudieron obtener los datos de conexión.</li>';
+    }
+}
+```
+
+Al cargar la página se hace la petición, se **procesa la respuesta JSON** y se **inyectan dinámicamente en el DOM** la IP, la ubicación y el proveedor de internet del usuario. El bloque `try/catch` maneja los posibles errores (sin conexión o API caída) sin romper la página.
 
 ---
