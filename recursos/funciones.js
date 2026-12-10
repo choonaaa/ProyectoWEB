@@ -1,15 +1,3 @@
-/* ============================================================
-   HelpDesk IT — Lógica de interactividad (Vanilla JS)
-   Proyecto Integrador · Programación Web I · UCES — Fase 3
-
-   Buenas prácticas (Sección I):
-   - Script externo, cargado antes de </body>.
-   - Sin manejadores inline (onclick, onsubmit...): todo con
-     addEventListener.
-   - Carga diferida: toda la inicialización corre en el evento
-     'load', garantizando que el DOM esté completo.
-   ============================================================ */
-
 window.addEventListener("load", iniciar);
 
 function iniciar() {
@@ -22,41 +10,21 @@ function iniciar() {
 
 
 /* ============================================================
-   4. CONSUMO DE API PÚBLICA — Clima actual
-   Obtiene el clima en tiempo real desde la API pública
-   Open-Meteo usando fetch + async/await, procesa el JSON y lo
-   inyecta en el DOM. (Gratuita y sin API key.)
+   4. CONSUMO DE API PÚBLICA — Diagnóstico de conexión
+   Obtiene datos de red en tiempo real desde la API pública
+   ipapi.co usando fetch + async/await, procesa el JSON y lo
+   inyecta en el DOM.
    ============================================================ */
-
-// Coordenadas de la ciudad a consultar (Buenos Aires, Argentina)
-var LAT = -34.61;
-var LON = -58.38;
-var CIUDAD = "Buenos Aires";
-
-// Traduce el "weathercode" de Open-Meteo a un texto legible
-function descripcionClima(codigo) {
-    if (codigo === 0) return "Despejado ☀️";
-    if (codigo <= 3) return "Parcialmente nublado ⛅";
-    if (codigo <= 48) return "Niebla 🌫️";
-    if (codigo <= 67) return "Lluvia 🌧️";
-    if (codigo <= 77) return "Nieve ❄️";
-    if (codigo <= 82) return "Chaparrones 🌦️";
-    if (codigo <= 99) return "Tormenta ⛈️";
-    return "Sin datos";
-}
-
 function initDiagnostico() {
     var contenedor = document.getElementById("diagnostico");
     if (!contenedor) return; // Solo existe en nuevo-ticket.html
-    cargarClima(contenedor);
+    cargarDiagnostico(contenedor);
 }
 
-async function cargarClima(contenedor) {
+async function cargarDiagnostico(contenedor) {
     try {
         // Petición a la API pública (devuelve JSON)
-        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT +
-                  "&longitude=" + LON + "&current_weather=true";
-        var respuesta = await fetch(url);
+        var respuesta = await fetch("https://ipapi.co/json/");
 
         if (!respuesta.ok) {
             throw new Error("La API respondió con estado " + respuesta.status);
@@ -64,36 +32,25 @@ async function cargarClima(contenedor) {
 
         var datos = await respuesta.json(); // Procesa la respuesta JSON
 
-        if (!datos.current_weather) {
+        if (datos.error) {
             throw new Error("La API no devolvió datos válidos");
         }
 
-        var clima = datos.current_weather;
-
         // Inyecta los datos en el DOM
         contenedor.innerHTML =
-            '<li><strong>Ciudad:</strong> ' + CIUDAD + '</li>' +
-            '<li><strong>Temperatura:</strong> ' + clima.temperature + ' °C</li>' +
-            '<li><strong>Viento:</strong> ' + clima.windspeed + ' km/h</li>' +
-            '<li><strong>Estado:</strong> ' + descripcionClima(clima.weathercode) + '</li>';
+            '<li><strong>IP pública:</strong> ' + datos.ip + '</li>' +
+            '<li><strong>Ubicación:</strong> ' + datos.city + ', ' + datos.country_name + '</li>' +
+            '<li><strong>Proveedor:</strong> ' + datos.org + '</li>';
 
     } catch (error) {
         // Si falla la API o no hay conexión, se avisa sin romper la página
         contenedor.innerHTML =
-            '<li>No se pudo obtener el clima en este momento.</li>';
+            '<li>No se pudieron obtener los datos de conexión en este momento.</li>';
     }
 }
 
-
-/* ============================================================
-   0. MODO OSCURO / CLARO
-   Alterna el tema con un botón (🌙 / ☀️) y recuerda la
-   preferencia del usuario en localStorage.
-   ============================================================ */
 function initTema() {
     var boton = document.getElementById("temaToggle");
-
-    // Aplica el tema guardado al cargar la página
     var guardado = null;
     try { guardado = localStorage.getItem("helpdesk_tema"); } catch (e) {}
     if (guardado === "oscuro") {
@@ -116,7 +73,6 @@ function initTema() {
     });
 }
 
-// Muestra la luna (si está en claro) o el sol (si está en oscuro)
 function actualizarIconoTema(boton) {
     if (!boton) return;
     var esOscuro = document.documentElement.getAttribute("data-theme") === "dark";
@@ -124,11 +80,6 @@ function actualizarIconoTema(boton) {
     boton.setAttribute("aria-label", esOscuro ? "Activar modo claro" : "Activar modo oscuro");
 }
 
-
-/* ============================================================
-   1. MENÚ TÁCTIL MÓVIL
-   Alterna una clase CSS para mostrar/ocultar el menú en móvil.
-   ============================================================ */
 function initMenuMovil() {
     var boton = document.getElementById("menuToggle");
     var nav = document.getElementById("navPrincipal");
@@ -140,27 +91,17 @@ function initMenuMovil() {
     });
 }
 
-
-/* ============================================================
-   2. VALIDACIÓN VISUAL DEL FORMULARIO EN TIEMPO REAL
-   Escucha los eventos 'input'/'change' de cada campo. Si el dato
-   es inválido o está vacío, aplica un estilo de error; lo quita
-   automáticamente en cuanto el usuario corrige la entrada.
-   ============================================================ */
 function initValidacion() {
     var formulario = document.querySelector(".formulario");
     if (!formulario) return;
 
-    // Todos los campos que se deben validar
     var campos = formulario.querySelectorAll("input, select, textarea");
 
     campos.forEach(function (campo) {
-        // 'input' para texto que se escribe; 'change' para selects
         campo.addEventListener("input", function () { validarCampo(campo); });
         campo.addEventListener("change", function () { validarCampo(campo); });
     });
 
-    // Al enviar: valida todo y evita el envío si hay errores
     formulario.addEventListener("submit", function (evento) {
         var hayError = false;
         campos.forEach(function (campo) {
@@ -168,7 +109,7 @@ function initValidacion() {
         });
 
         if (hayError) {
-            evento.preventDefault(); // No envía si algo está mal
+            evento.preventDefault(); 
             mostrarMensaje(formulario, "Revisá los campos marcados en rojo.", "error");
         } else {
             evento.preventDefault(); // Sitio estático: guardamos en el navegador
@@ -240,15 +181,6 @@ function mostrarMensaje(formulario, texto, tipo) {
     aviso.classList.add(tipo === "ok" ? "aviso-form--ok" : "aviso-form--error");
 }
 
-
-/* ============================================================
-   3. MÓDULO DE LÓGICA: MINI-KANBAN DE TICKETS
-   - Los tickets viven en un ARREGLO DE OBJETOS.
-   - Una función del DOM los RENDERIZA como tarjetas, con color
-     según su prioridad.
-   - Se pueden MOVER entre columnas (Nuevo → En Progreso → Resuelto).
-   - Filtros (categoría/prioridad) y búsqueda por texto (bucle for).
-   ============================================================ */
 
 // Tickets de ejemplo iniciales (se cargan la primera vez)
 var ticketsBase = [
