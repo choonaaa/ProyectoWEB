@@ -22,21 +22,41 @@ function iniciar() {
 
 
 /* ============================================================
-   4. CONSUMO DE API PÚBLICA — Diagnóstico de conexión
-   Obtiene datos de red en tiempo real desde la API pública
-   ipapi.co usando fetch + async/await, procesa el JSON y lo
-   inyecta en el DOM.
+   4. CONSUMO DE API PÚBLICA — Clima actual
+   Obtiene el clima en tiempo real desde la API pública
+   Open-Meteo usando fetch + async/await, procesa el JSON y lo
+   inyecta en el DOM. (Gratuita y sin API key.)
    ============================================================ */
+
+// Coordenadas de la ciudad a consultar (Buenos Aires, Argentina)
+var LAT = -34.61;
+var LON = -58.38;
+var CIUDAD = "Buenos Aires";
+
+// Traduce el "weathercode" de Open-Meteo a un texto legible
+function descripcionClima(codigo) {
+    if (codigo === 0) return "Despejado ☀️";
+    if (codigo <= 3) return "Parcialmente nublado ⛅";
+    if (codigo <= 48) return "Niebla 🌫️";
+    if (codigo <= 67) return "Lluvia 🌧️";
+    if (codigo <= 77) return "Nieve ❄️";
+    if (codigo <= 82) return "Chaparrones 🌦️";
+    if (codigo <= 99) return "Tormenta ⛈️";
+    return "Sin datos";
+}
+
 function initDiagnostico() {
     var contenedor = document.getElementById("diagnostico");
     if (!contenedor) return; // Solo existe en nuevo-ticket.html
-    cargarDiagnostico(contenedor);
+    cargarClima(contenedor);
 }
 
-async function cargarDiagnostico(contenedor) {
+async function cargarClima(contenedor) {
     try {
         // Petición a la API pública (devuelve JSON)
-        var respuesta = await fetch("https://ipapi.co/json/");
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT +
+                  "&longitude=" + LON + "&current_weather=true";
+        var respuesta = await fetch(url);
 
         if (!respuesta.ok) {
             throw new Error("La API respondió con estado " + respuesta.status);
@@ -44,20 +64,23 @@ async function cargarDiagnostico(contenedor) {
 
         var datos = await respuesta.json(); // Procesa la respuesta JSON
 
-        if (datos.error) {
+        if (!datos.current_weather) {
             throw new Error("La API no devolvió datos válidos");
         }
 
+        var clima = datos.current_weather;
+
         // Inyecta los datos en el DOM
         contenedor.innerHTML =
-            '<li><strong>IP pública:</strong> ' + datos.ip + '</li>' +
-            '<li><strong>Ubicación:</strong> ' + datos.city + ', ' + datos.country_name + '</li>' +
-            '<li><strong>Proveedor:</strong> ' + datos.org + '</li>';
+            '<li><strong>Ciudad:</strong> ' + CIUDAD + '</li>' +
+            '<li><strong>Temperatura:</strong> ' + clima.temperature + ' °C</li>' +
+            '<li><strong>Viento:</strong> ' + clima.windspeed + ' km/h</li>' +
+            '<li><strong>Estado:</strong> ' + descripcionClima(clima.weathercode) + '</li>';
 
     } catch (error) {
         // Si falla la API o no hay conexión, se avisa sin romper la página
         contenedor.innerHTML =
-            '<li>No se pudieron obtener los datos de conexión en este momento.</li>';
+            '<li>No se pudo obtener el clima en este momento.</li>';
     }
 }
 

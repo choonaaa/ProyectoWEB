@@ -25,7 +25,7 @@ Sitio web multipágina para **registrar, organizar y hacer seguimiento de ticket
 - **Alta de tickets** desde el formulario, con **persistencia** en `localStorage`.
 - **Formulario accesible** de registro de incidencias con **validación visual en tiempo real** (campos en rojo/verde según sean válidos).
 - **Modo oscuro / claro** 🌙 con preferencia recordada.
-- **Integración de API pública** (ipapi.co): panel "Diagnóstico de conexión" con datos de red en tiempo real (`fetch` + `async/await`).
+- **Integración de API pública** (Open-Meteo): panel "Clima actual" con el tiempo en tiempo real (`fetch` + `async/await`).
 - **Menú hamburguesa** funcional en dispositivos móviles.
 - **Diseño adaptable** (responsive) a escritorio, tablet y celular.
 
@@ -122,25 +122,29 @@ Al enviar el formulario con datos válidos, se genera un **ID automático** (`ge
 ### 5. Modo oscuro / claro — `initTema()`
 Un botón 🌙 / ☀️ en la cabecera alterna el atributo `data-theme="dark"` en `<html>`. El tema se implementa con **variables CSS** (una sola redefinición de colores cambia todo el sitio) y la preferencia del usuario se recuerda en `localStorage`.
 
-### 6. Consumo de API pública — `initDiagnostico()` / `cargarDiagnostico()`
-En la página de nuevo ticket, el panel **"Diagnóstico de tu conexión"** consume datos de red en tiempo real desde la API pública **[ipapi.co](https://ipapi.co/)** usando **`fetch` + `async/await`**:
+### 6. Consumo de API pública — `initDiagnostico()` / `cargarClima()`
+En la página de nuevo ticket, el panel **"Clima actual"** consume el clima en tiempo real desde la API pública **[Open-Meteo](https://open-meteo.com/)** (gratuita y sin API key) usando **`fetch` + `async/await`**:
 
 ```javascript
-async function cargarDiagnostico(contenedor) {
+async function cargarClima(contenedor) {
     try {
-        var respuesta = await fetch("https://ipapi.co/json/"); // petición
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT +
+                  "&longitude=" + LON + "&current_weather=true";
+        var respuesta = await fetch(url);                      // petición
         if (!respuesta.ok) throw new Error("estado " + respuesta.status);
         var datos = await respuesta.json();                    // procesa el JSON
+        var clima = datos.current_weather;
         contenedor.innerHTML =                                 // inyecta en el DOM
-            '<li><strong>IP pública:</strong> ' + datos.ip + '</li>' +
-            '<li><strong>Ubicación:</strong> ' + datos.city + ', ' + datos.country_name + '</li>' +
-            '<li><strong>Proveedor:</strong> ' + datos.org + '</li>';
+            '<li><strong>Ciudad:</strong> ' + CIUDAD + '</li>' +
+            '<li><strong>Temperatura:</strong> ' + clima.temperature + ' °C</li>' +
+            '<li><strong>Viento:</strong> ' + clima.windspeed + ' km/h</li>' +
+            '<li><strong>Estado:</strong> ' + descripcionClima(clima.weathercode) + '</li>';
     } catch (error) {
-        contenedor.innerHTML = '<li>No se pudieron obtener los datos de conexión.</li>';
+        contenedor.innerHTML = '<li>No se pudo obtener el clima en este momento.</li>';
     }
 }
 ```
 
-Al cargar la página se hace la petición, se **procesa la respuesta JSON** y se **inyectan dinámicamente en el DOM** la IP, la ubicación y el proveedor de internet del usuario. El bloque `try/catch` maneja los posibles errores (sin conexión o API caída) sin romper la página.
+Al cargar la página se hace la petición, se **procesa la respuesta JSON** y se **inyectan dinámicamente en el DOM** la temperatura, el viento y el estado del tiempo. La función `descripcionClima()` traduce el código numérico del tiempo a un texto legible. El bloque `try/catch` maneja los posibles errores (sin conexión o API caída) sin romper la página.
 
 ---
